@@ -138,17 +138,32 @@ if [[ -n "$SECRETS_ARN" ]]; then
         ANTHROPIC_API_KEY="$LIVE_ANTHROPIC"
     fi
 
+    # Same rule for the OpenRouter key: a deploy must not blank a live key.
+    LIVE_OPENROUTER="$(aws secretsmanager get-secret-value \
+        --secret-id "$SECRETS_ARN" \
+        --query SecretString --output text \
+        --region "$AWS_REGION" 2>/dev/null \
+        | jq -r '.OPENROUTER_API_KEY // empty' || true)"
+    if [[ -n "$LIVE_OPENROUTER" ]]; then
+        echo "OPENROUTER_API_KEY already set; leaving it unchanged."
+        OPENROUTER_API_KEY="$LIVE_OPENROUTER"
+    fi
+
     SECRETS_JSON=$(jq -n \
         --arg api_key "${API_KEY:-}" \
         --arg anthropic_key "${ANTHROPIC_API_KEY:-}" \
+        --arg openrouter_key "${OPENROUTER_API_KEY:-}" \
         --arg anthropic_model "${ANTHROPIC_MODEL:-}" \
+        --arg openrouter_model "${OPENROUTER_MODEL:-}" \
         --arg langsmith_key "${LANGSMITH_API_KEY:-}" \
         --arg langchain_key "${LANGCHAIN_API_KEY:-${LANGSMITH_API_KEY:-}}" \
         --arg langsmith_project "$LANGSMITH_PROJECT" \
         '{
             "API_KEY": $api_key,
             "ANTHROPIC_API_KEY": $anthropic_key,
+            "OPENROUTER_API_KEY": $openrouter_key,
             "ANTHROPIC_MODEL": $anthropic_model,
+            "OPENROUTER_MODEL": $openrouter_model,
             "LANGSMITH_API_KEY": $langsmith_key,
             "LANGCHAIN_API_KEY": $langchain_key,
             "LANGSMITH_PROJECT": $langsmith_project

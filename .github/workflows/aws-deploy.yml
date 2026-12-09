@@ -157,18 +157,34 @@ jobs:
             ANTHROPIC_KEY="${{ secrets.ANTHROPIC_API_KEY }}"
           fi
 
+          LIVE_OPENROUTER="$(aws secretsmanager get-secret-value \
+            --secret-id "$SECRETS_ARN" \
+            --query SecretString --output text 2>/dev/null \
+            | jq -r '.OPENROUTER_API_KEY // empty' || true)"
+          if [[ -n "$LIVE_OPENROUTER" ]]; then
+            echo "::add-mask::$LIVE_OPENROUTER"
+            echo "OPENROUTER_API_KEY already set; leaving it unchanged."
+            OPENROUTER_KEY="$LIVE_OPENROUTER"
+          else
+            OPENROUTER_KEY="${{ secrets.OPENROUTER_API_KEY }}"
+          fi
+
           aws secretsmanager put-secret-value \
             --secret-id "$SECRETS_ARN" \
             --secret-string "$(jq -n \
               --arg api_key "${{ steps.stage.outputs.api_key }}" \
               --arg anthropic "$ANTHROPIC_KEY" \
+              --arg openrouter "$OPENROUTER_KEY" \
               --arg anthropic_model "${{ secrets.ANTHROPIC_MODEL }}" \
+              --arg openrouter_model "${{ secrets.OPENROUTER_MODEL }}" \
               --arg langsmith "${{ secrets.LANGSMITH_API_KEY }}" \
               --arg langsmith_project "$LANGSMITH_PROJECT" \
               '{
                 API_KEY: $api_key,
                 ANTHROPIC_API_KEY: $anthropic,
+                OPENROUTER_API_KEY: $openrouter,
                 ANTHROPIC_MODEL: $anthropic_model,
+                OPENROUTER_MODEL: $openrouter_model,
                 LANGSMITH_API_KEY: $langsmith,
                 LANGCHAIN_API_KEY: $langsmith,
                 LANGSMITH_PROJECT: $langsmith_project

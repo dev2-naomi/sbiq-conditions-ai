@@ -103,17 +103,65 @@ class EvaluatorState(TypedDict, total=False):
 # LLM
 # ---------------------------------------------------------------------------
 
-_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-opus-4-5")
+# OpenRouter's Anthropic-compatible root. The SDK appends /v1/messages, so the
+# base must not already end in /v1.
+_OPENROUTER_API_URL = "https://openrouter.ai/api"
+_DEFAULT_MODEL = "anthropic/claude-opus-4.5"
+
+# Anthropic API ids the rest of the repo already uses, mapped to OpenRouter slugs.
+_OPENROUTER_MODEL_IDS = {
+    "claude-opus-4-5": "anthropic/claude-opus-4.5",
+    "claude-sonnet-4-5": "anthropic/claude-sonnet-4.5",
+    "claude-sonnet-4-5-20250929": "anthropic/claude-sonnet-4.5",
+}
+
 _SYSTEM_PROMPT = load_system_prompt()
 
-_llm_kwargs: dict = {
-    "model": _MODEL,
-    "max_tokens": 16384,
-}
-if "opus" in _MODEL:
-    _llm_kwargs["thinking"] = {"type": "enabled", "budget_tokens": 8192}
 
-_llm = ChatAnthropic(**_llm_kwargs)
+def _openrouter_model_id() -> str:
+    """Model slug OpenRouter expects (provider/model, not the bare Anthropic id)."""
+    explicit = os.environ.get("OPENROUTER_MODEL", "").strip()
+    if explicit:
+        return explicit
+    raw = os.environ.get("ANTHROPIC_MODEL", "").strip() or _DEFAULT_MODEL
+    if "/" in raw:
+        return raw
+    return _OPENROUTER_MODEL_IDS.get(raw, f"anthropic/{raw}")
+
+
+def _build_llm() -> ChatAnthropic:
+    """ChatAnthropic pointed at OpenRouter, still using Anthropic tool and thinking blocks.
+
+    Requests are pinned to Anthropic and refuse providers that store prompt data.
+    """
+    api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError(
+            "OPENROUTER_API_KEY is required. Model calls go through OpenRouter."
+        )
+    model = _openrouter_model_id()
+    kwargs: dict = {
+        "model": model,
+        "max_tokens": 16384,
+        "max_retries": 0,
+        "anthropic_api_key": api_key,
+        "anthropic_api_url": _OPENROUTER_API_URL,
+        "model_kwargs": {
+            "extra_body": {
+                "provider": {
+                    "only": ["anthropic"],
+                    "allow_fallbacks": False,
+                    "data_collection": "deny",
+                }
+            }
+        },
+    }
+    if "opus" in model:
+        kwargs["thinking"] = {"type": "enabled", "budget_tokens": 8192}
+    return ChatAnthropic(**kwargs)
+
+
+_llm = _build_llm()
 
 
 # ---------------------------------------------------------------------------
