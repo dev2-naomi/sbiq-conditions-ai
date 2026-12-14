@@ -1933,6 +1933,13 @@ Program.
 
 **1-0 BUYDOWN**
 
+A 1-0 buydown allows for the temporary buydown of the interest rate for the first year of the loan.
+In year one, the interest rate is 1% less than the original note rate. In year two, the interest rate
+reverts to the note rate.
+  - Qualify off the full payment (Permanent Note Rate, rather than the terms of the buydown)
+  - Buydown must be considered in the Interested Party Limitations.
+  - Available on Flex Select, Select ITIN, and Investor DSCR Programs. See matrices for
+restrictions.
 
 Page **24** of **131**
 
